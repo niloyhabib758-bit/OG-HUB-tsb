@@ -1,0 +1,1633 @@
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local Stats = game:GetService("Stats")
+local player = Players.LocalPlayer
+
+local Config = {
+    Enabled = true,
+    DashDuration = 0.6,
+    Delay = 0.22,
+    NoclipEnabled = true,
+    TweenBackDist = 6,
+    TweenSpeed = 1,
+    NoclipRange = 10,
+    AimRange = 10,
+    -- CÁC THÔNG SỐ GIỮ NGUYÊN
+    Angle1 = 0,
+    Angle2 = 85,
+    Angle3 = 179,
+    Angle4 = 70,
+    TwistDelay = 0.08,
+    MenuKey = Enum.KeyCode.L,
+    DiscordLink = "https://discord.gg/p4sksV45N" -- copied by the Settings tab button
+}
+
+--// ================= SCRIPT SLOTS =================
+--// Paste your scripts between the [[ ]] brackets later.
+--// Leave empty and the button will show "NO SCRIPT SET".
+local Scripts = {
+    NoCDDash = [==[
+local P = game:GetService("Players")
+local RS = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local p = P.LocalPlayer
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "CustomDash"
+sg.ResetOnSpawn = false
+pcall(function() sg.Parent = game:GetService("CoreGui") end)
+if not sg.Parent then sg.Parent = p:WaitForChild("PlayerGui") end
+
+local tb = Instance.new("TextButton")
+tb.Size = UDim2.new(0, 120, 0, 35)
+tb.Position = UDim2.new(0.5, -60, 0, 20)
+tb.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
+tb.TextColor3 = Color3.new(1, 1, 1)
+tb.Font = Enum.Font.GothamBold
+tb.TextScaled = true
+tb.Text = "Dash: OFF"
+tb.Parent = sg
+Instance.new("UICorner", tb).CornerRadius = UDim.new(0.2, 0)
+
+local cOn = false
+tb.MouseButton1Click:Connect(function()
+    cOn = not cOn
+    tb.Text = cOn and "Dash: ON" or "Dash: OFF"
+    tb.BackgroundColor3 = cOn and Color3.fromRGB(50, 150, 50) or Color3.fromRGB(150, 50, 50)
+end)
+
+local isD = false
+
+local function pAnim(id)
+    local c = p.Character
+    local h = c and c:FindFirstChild("Humanoid")
+    if h then
+        local a = Instance.new("Animation")
+        a.AnimationId = "rbxassetid://" .. id
+        local tr = h:LoadAnimation(a)
+        tr.Priority = Enum.AnimationPriority.Action4
+        tr:Play()
+        return tr
+    end
+end
+
+local function linDash(r, bv, dirF, dist, t)
+    local st = os.clock()
+    local spd = (2 * dist) / t
+    while true do
+        if not r or not r.Parent or not bv or not bv.Parent then break end
+        local el = os.clock() - st
+        if el >= t then break end
+        bv.Velocity = dirF() * (spd * (1 - (el / t)))
+        RS.Heartbeat:Wait()
+    end
+    bv.Velocity = Vector3.zero
+end
+
+local function dDash()
+    if isD then return end
+    local c = p.Character
+    local r = c and c:FindFirstChild("HumanoidRootPart")
+    local h = c and c:FindFirstChild("Humanoid")
+    if not r or not h or h.Health <= 0 then return end
+
+    local rDir = r.CFrame:VectorToObjectSpace(h.MoveDirection)
+    local dTyp
+    if rDir.Z > 0.5 then dTyp = "B"
+    elseif rDir.X < -0.5 then dTyp = "L"
+    elseif rDir.X > 0.5 then dTyp = "R"
+    else return end -- Bỏ qua lướt tới, nhường lại cơ chế gốc của game
+
+    isD = true
+    local bv = Instance.new("BodyVelocity")
+    bv.MaxForce = Vector3.new(1e5, 0, 1e5)
+    bv.Velocity = Vector3.zero
+    bv.Parent = r
+
+    if dTyp == "L" then
+        pAnim("10480796021")
+        linDash(r, bv, function() return -r.CFrame.RightVector end, 30, 0.3)
+        task.wait(0.1)
+    elseif dTyp == "R" then
+        pAnim("10480793962")
+        linDash(r, bv, function() return r.CFrame.RightVector end, 30, 0.3)
+        task.wait(0.1)
+    elseif dTyp == "B" then
+        pAnim("10491993682")
+        local spd = 20 / 0.35
+        local up = RS.Heartbeat:Connect(function() bv.Velocity = -r.CFrame.LookVector * spd end)
+        task.wait(0.35)
+        if up then up:Disconnect() end
+        bv.Velocity = Vector3.zero
+        task.wait(0.1)
+        up = RS.Heartbeat:Connect(function() bv.Velocity = -r.CFrame.LookVector * spd end)
+        task.wait(0.35)
+        if up then up:Disconnect() end
+    end
+
+    if bv then bv:Destroy() end
+    isD = false
+end
+
+UIS.InputBegan:Connect(function(i, gp)
+    if i.KeyCode == Enum.KeyCode.Q then
+        if cOn then dDash() end
+        return
+    end
+
+    if (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1) and cOn then
+        local pg = p:FindFirstChild("PlayerGui")
+        if not pg then return end
+
+        for _, gui in pairs(pg:GetDescendants()) do
+            if gui.Name == "DashButton" and gui:IsA("GuiObject") and gui.Visible and gui.AbsoluteSize.X > 0 then
+                local pos, bPos, bSz = i.Position, gui.AbsolutePosition, gui.AbsoluteSize
+                if pos.X >= bPos.X and pos.X <= (bPos.X + bSz.X) and pos.Y >= bPos.Y and pos.Y <= (bPos.Y + bSz.Y) then
+                    dDash()
+                    break
+                end
+            end
+        end
+    end
+end)
+    ]==],
+    -- Loads the full Combat GUI from its raw ScriptBlox link when you click the button
+    CombatGUI = [==[
+https://scriptblox.com/raw/The-Strongest-Battlegrounds-Combat-Gui-72274
+    ]==],
+    SupaScript = [==[
+-- Supa Tech V2 by Merebennie (credit popup removed for OG HUB)
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+
+if _G.OG_SupaStop then pcall(_G.OG_SupaStop) end
+
+local currentCharacter = nil
+local currentHumanoid = nil
+local currentRootPart = nil
+
+local lastTriggerTick = 0
+local cooldownSeconds = 0.3
+local toggleEnabled = true
+local inCooldown = false
+
+local function findClosestModelWithRootPart()
+    if not currentRootPart then
+        return nil
+    end
+
+    local closestModel = nil
+    local smallestDistance = 20
+
+    for _, descendant in pairs(workspace:GetDescendants()) do
+        if descendant:IsA("Model") and descendant:FindFirstChild("HumanoidRootPart") and descendant ~= currentCharacter then
+            local ok, distance = pcall(function()
+                return (currentRootPart.Position - descendant.HumanoidRootPart.Position).Magnitude
+            end)
+
+            if ok and distance and distance < smallestDistance then
+                closestModel = descendant
+                smallestDistance = distance
+            end
+        end
+    end
+
+    return closestModel
+end
+
+local function sendDashAndRemoveVelocity()
+    pcall(function()
+        local payload = {
+            {
+                Dash = Enum.KeyCode.W,
+                Key = Enum.KeyCode.Q,
+                Goal = "KeyPress"
+            }
+        }
+        if currentCharacter and currentCharacter:FindFirstChild("Communicate") then
+            currentCharacter.Communicate:FireServer(unpack(payload))
+        end
+    end)
+
+    local function findNilInstanceByNameClass(name, className)
+        for _, inst in pairs(getnilinstances()) do
+            if inst.ClassName == className and inst.Name == name then
+                return inst
+            end
+        end
+        return nil
+    end
+
+    pcall(function()
+        local payload = {
+            {
+                Goal = "delete bv",
+                BV = findNilInstanceByNameClass("moveme", "BodyVelocity")
+            }
+        }
+        if currentCharacter and currentCharacter:FindFirstChild("Communicate") then
+            currentCharacter.Communicate:FireServer(unpack(payload))
+        end
+    end)
+end
+
+local function performStickDash()
+    if not currentCharacter or not currentHumanoid or not currentRootPart then
+        return
+    end
+
+    local targetModel = findClosestModelWithRootPart()
+    if not targetModel then
+        return
+    end
+
+    local targetRoot = targetModel:FindFirstChild("HumanoidRootPart")
+    if not targetRoot then
+        return
+    end
+
+    local savedState = {}
+    pcall(function()
+        savedState.WalkSpeed = currentHumanoid.WalkSpeed
+        savedState.JumpPower = currentHumanoid.JumpPower
+        savedState.PlatformStand = currentHumanoid.PlatformStand
+        if currentHumanoid:GetAttribute("AutoRotate") ~= nil then
+            savedState.AutoRotate = currentHumanoid.AutoRotate
+        else
+            pcall(function()
+                savedState.AutoRotate = currentHumanoid.AutoRotate
+            end)
+        end
+    end)
+
+    local heartbeatConnection = nil
+
+    local function restoreCharacterState()
+        if heartbeatConnection and heartbeatConnection.Disconnect then
+            pcall(function()
+                heartbeatConnection:Disconnect()
+            end)
+        end
+
+        pcall(function()
+            if currentHumanoid then
+                currentHumanoid.WalkSpeed = savedState.WalkSpeed or 16
+                currentHumanoid.JumpPower = savedState.JumpPower or 50
+                currentHumanoid.PlatformStand = savedState.PlatformStand or false
+                if savedState.AutoRotate ~= nil then
+                    pcall(function()
+                        currentHumanoid.AutoRotate = savedState.AutoRotate
+                    end)
+                end
+            end
+
+            if currentRootPart then
+                currentRootPart.Velocity = Vector3.new(0, 0, 0)
+                currentRootPart.RotVelocity = Vector3.new(0, 0, 0)
+            end
+        end)
+    end
+
+    do
+        if currentHumanoid and currentRootPart and currentCharacter then
+            pcall(function()
+                currentHumanoid.WalkSpeed = 0
+                currentHumanoid.JumpPower = 0
+                currentHumanoid.PlatformStand = true
+                pcall(function()
+                    currentHumanoid.AutoRotate = false
+                end)
+
+                currentRootPart.Velocity = Vector3.new(0, 0, 0)
+                currentRootPart.RotVelocity = Vector3.new(0, 0, 0)
+            end)
+
+            for _, d in pairs(currentCharacter:GetDescendants()) do
+                local className = d.ClassName
+                if className == "BodyVelocity"
+                    or className == "BodyPosition"
+                    or className == "BodyGyro"
+                    or className == "VectorForce"
+                    or className == "AlignPosition"
+                    or className == "AlignOrientation"
+                    or className == "LinearVelocity"
+                    or className == "AngularVelocity" then
+                    pcall(function()
+                        d:Destroy()
+                    end)
+                end
+            end
+
+            heartbeatConnection = RunService.Heartbeat:Connect(function()
+                if currentRootPart then
+                    pcall(function()
+                        currentRootPart.Velocity = Vector3.new(0, 0, 0)
+                        currentRootPart.RotVelocity = Vector3.new(0, 0, 0)
+                    end)
+                end
+                if currentHumanoid and currentHumanoid.WalkSpeed then
+                    pcall(function()
+                        currentHumanoid.WalkSpeed = 0
+                    end)
+                end
+            end)
+        end
+    end
+
+    pcall(sendDashAndRemoveVelocity)
+    task.wait(0.2)
+    pcall(function()
+        if currentHumanoid then
+            currentHumanoid:ChangeState(Enum.HumanoidStateType.Physics)
+        end
+    end)
+
+    if currentRootPart then
+        currentRootPart.CFrame = currentRootPart.CFrame * CFrame.Angles(math.rad(60), 0, 0)
+    end
+
+    local followDuration = 0.2
+    local startTick = tick()
+    local followConnection = nil
+
+    followConnection = RunService.Heartbeat:Connect(function()
+        if followDuration > tick() - startTick then
+            local ok, targetCFrame = pcall(function()
+                return CFrame.new(targetRoot.Position - targetRoot.CFrame.LookVector * 0.3) * CFrame.Angles(math.rad(60), 0, 0)
+            end)
+            if ok and targetCFrame and currentRootPart then
+                pcall(function()
+                    currentRootPart.CFrame = targetCFrame
+                end)
+            end
+        else
+            if followConnection and followConnection.Disconnect then
+                pcall(function()
+                    followConnection:Disconnect()
+                end)
+            end
+        end
+    end)
+
+    repeat
+        task.wait()
+    until followDuration <= tick() - startTick
+
+    pcall(function()
+        if currentHumanoid then
+            currentHumanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end
+    end)
+
+    restoreCharacterState()
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "Merebennie_StickDashGui"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 9999
+gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local toggleButton = Instance.new("TextButton")
+toggleButton.Name = "StickDashToggle"
+toggleButton.Size = UDim2.new(0, 140, 0, 25)
+toggleButton.Position = UDim2.new(0.4, 0, 0.8, 0)
+toggleButton.Text = "Supa Tech V2: On"
+toggleButton.Font = Enum.Font.GothamBold
+toggleButton.TextScaled = true
+toggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.TextStrokeTransparency = 1
+toggleButton.AutoButtonColor = false
+toggleButton.ZIndex = 9999
+toggleButton.Visible = false -- merged into the OG HUB toggle
+toggleButton.Parent = gui
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(0, 8)
+toggleCorner.Parent = toggleButton
+
+local clickSound = Instance.new("Sound")
+clickSound.Name = "ButtonClickSound"
+clickSound.SoundId = "rbxassetid://6042053626"
+clickSound.Volume = 1
+clickSound.Looped = false
+clickSound.Parent = toggleButton
+
+toggleButton.MouseButton1Click:Connect(function()
+    pcall(function()
+        clickSound:Play()
+    end)
+    toggleButton:TweenSize(UDim2.new(0, 136, 0, 23), "Out", "Quad", 0.05, true)
+    task.wait(0.05)
+    toggleButton:TweenSize(UDim2.new(0, 140, 0, 25), "Out", "Quad", 0.05, true)
+end)
+
+local isDragging = nil
+local dragInput = nil
+local dragStart = nil
+local startPos = nil
+
+toggleButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isDragging = true
+        dragStart = input.Position
+        startPos = toggleButton.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                isDragging = false
+            end
+        end)
+    end
+end)
+
+toggleButton.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and isDragging and startPos then
+        local delta = input.Position - dragStart
+        toggleButton.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+toggleButton.MouseButton1Click:Connect(function()
+    toggleEnabled = not toggleEnabled
+    if toggleEnabled then
+        toggleButton.Text = "Supa Tech V2: On"
+        toggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    else
+        toggleButton.Text = "Supa Tech V2: Off"
+        toggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    end
+end)
+
+local cooldownLabel = Instance.new("TextLabel")
+cooldownLabel.Name = "CooldownLabel"
+cooldownLabel.Size = UDim2.new(0, 120, 0, 30)
+cooldownLabel.Position = UDim2.new(0, 10, 1, 0)
+cooldownLabel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+cooldownLabel.BackgroundTransparency = 0.35
+cooldownLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+cooldownLabel.Text = "Cooldown: 4"
+cooldownLabel.Font = Enum.Font.GothamBold
+cooldownLabel.TextScaled = true
+cooldownLabel.TextStrokeTransparency = 1
+cooldownLabel.Visible = false
+cooldownLabel.ZIndex = 9999
+cooldownLabel.Parent = gui
+
+local cooldownCorner = Instance.new("UICorner")
+cooldownCorner.CornerRadius = UDim.new(0, 8)
+cooldownCorner.Parent = cooldownLabel
+
+local activeConnections = {}
+
+local function clearConnections()
+    for _, conn in pairs(activeConnections) do
+        if conn and conn.Disconnect then
+            pcall(function()
+                conn:Disconnect()
+            end)
+        end
+    end
+    activeConnections = {}
+end
+
+local function triggerDashWithCooldown()
+    if not toggleEnabled or inCooldown then
+        return
+    end
+
+    if cooldownSeconds <= tick() - lastTriggerTick then
+        lastTriggerTick = tick()
+        inCooldown = true
+        task.spawn(function()
+            pcall(performStickDash)
+        end)
+
+        local startPosition = UDim2.new(0, 10, 1, 0)
+        local endPosition = UDim2.new(0, 10, 1, -40)
+        cooldownLabel.Position = startPosition
+        cooldownLabel.Visible = true
+        TweenService:Create(cooldownLabel, tweenInfo, {
+            Position = endPosition
+        }):Play()
+
+        task.spawn(function()
+            for i = 4, 1, -1 do
+                cooldownLabel.Text = "Cooldown: " .. i
+                task.wait(1)
+            end
+            inCooldown = false
+            local t = TweenService:Create(cooldownLabel, tweenInfo, {
+                Position = startPosition
+            })
+            t:Play()
+            t.Completed:Wait()
+            cooldownLabel.Visible = false
+        end)
+    end
+end
+
+local function handleAnimationPlayed(animationTrack)
+    if animationTrack then
+        animationTrack = animationTrack.Animation
+    end
+    if animationTrack then
+        local animId = tostring(animationTrack.AnimationId or "")
+        if string.find(animId, "10503381238", 1, true) then
+            task.delay(0.3, triggerDashWithCooldown)
+            return
+        end
+        if string.find(animId, "13379003796", 1, true) then
+            task.delay(0.3, triggerDashWithCooldown)
+            return
+        end
+    end
+end
+
+local function onCharacterAdded(character)
+    clearConnections()
+    currentCharacter = character
+    currentHumanoid = character:WaitForChild("Humanoid")
+    currentRootPart = character:WaitForChild("HumanoidRootPart")
+
+    local ok, conn = pcall(function()
+        return currentHumanoid.AnimationPlayed:Connect(handleAnimationPlayed)
+    end)
+    if ok and conn then
+        table.insert(activeConnections, conn)
+    end
+
+    local animator = currentHumanoid:FindFirstChildOfClass("Animator")
+    if animator then
+        local ok2, conn2 = pcall(function()
+            return animator.AnimationPlayed:Connect(handleAnimationPlayed)
+        end)
+        if ok2 and conn2 then
+            table.insert(activeConnections, conn2)
+        end
+    end
+end
+
+local charAddedConn = LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
+if LocalPlayer.Character then
+    onCharacterAdded(LocalPlayer.Character)
+end
+
+-- OG HUB hook: turns the whole script off
+_G.OG_SupaStop = function()
+    toggleEnabled = false
+    pcall(clearConnections)
+    pcall(function() charAddedConn:Disconnect() end)
+    pcall(function() gui:Destroy() end)
+    _G.OG_SupaStop = nil
+end
+
+    ]==],
+        LoopDash = [==[
+loadstring(game:HttpGet("https://rscripts.net/raw/open-source-loopdash-script-tsb_1788200317878_Ugln5n6GM7.txt",true))()
+    ]==],
+    Kiba = [==[
+loadstring(game:HttpGet("https://raw.githubusercontent.com/kietsonphongthanhnghia-a11y/Uhyeah/refs/heads/main/Protected_1425045629292384.lua.txt"))()
+    ]==],
+}
+--// =================================================
+
+local connections = {}
+local dashAnimID = "rbxassetid://13294471966"
+local activeTween = nil
+
+--// 1. HÀM XOAY MỚI (ALIGNORIENTATION) ĐƯA LÊN ĐẦU
+local function applyTwist(root, hum)
+    local att = Instance.new("Attachment", root)
+    local align = Instance.new("AlignOrientation", root)
+
+    align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+    align.Attachment0 = att
+    align.RigidityEnabled = false
+    align.MaxTorque = 1000000
+    align.Responsiveness = 60
+
+    local forceOff = RunService.Heartbeat:Connect(function()
+        hum.AutoRotate = false
+    end)
+
+    local function setAngle(angle)
+        align.CFrame = root.CFrame * CFrame.Angles(0, math.rad(angle), 0)
+    end
+
+    -- Thực hiện xoay 4 giai đoạn
+    setAngle(-Config.Angle1)
+    task.wait(Config.TwistDelay)
+    if align and align.Parent then setAngle(Config.Angle2) end
+    task.wait(Config.TwistDelay)
+    if align and align.Parent then setAngle(-Config.Angle3) end
+    task.wait(Config.TwistDelay)
+    if align and align.Parent then setAngle(Config.Angle4) end
+
+    task.wait(Config.DashDuration - (Config.TwistDelay * 3))
+
+    forceOff:Disconnect()
+    align:Destroy()
+    att:Destroy()
+    hum.AutoRotate = true
+end
+
+--// HÀM TÌM MỤC TIÊU
+local function getClosestTarget()
+    local targetPos, dist = nil, Config.AimRange
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= player and p.Character then
+            local tRoot = p.Character:FindFirstChild("HumanoidRootPart")
+            local tHum = p.Character:FindFirstChild("Humanoid")
+            if tRoot and tHum and tHum.Health > 0 then
+                local d = (root.Position - tRoot.Position).Magnitude
+                if d < dist then
+                    dist = d
+                    local ping = Stats.Network.ServerStatsItem["Data Ping"]:GetValue() / 1000
+                    local velocity = tRoot.Velocity
+                    local predictionTime = math.clamp(ping, 0, 0.2)
+                    targetPos = tRoot.Position + (Vector3.new(velocity.X, 0, velocity.Z) * predictionTime)
+                end
+            end
+        end
+    end
+    return targetPos
+end
+
+--// NOCLIP
+local noclipConnection
+local function setNoclip(state)
+    if state and Config.NoclipEnabled then
+        if noclipConnection then noclipConnection:Disconnect() end
+        noclipConnection = RunService.Stepped:Connect(function()
+            local char = player.Character
+            if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+            local root = char.HumanoidRootPart
+            local params = OverlapParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = {char}
+            local nearbyParts = workspace:GetPartBoundsInRadius(root.Position, Config.NoclipRange, params)
+            for _, part in pairs(nearbyParts) do
+                if part:FindFirstAncestorOfClass("Model") and part.Parent:FindFirstChild("Humanoid") then
+                    part.CanCollide = false
+                end
+            end
+        end)
+    else
+        if noclipConnection then noclipConnection:Disconnect(); noclipConnection = nil end
+    end
+end
+
+local function executeDash()
+    local char = player.Character
+    local comms = char and char:FindFirstChild("Communicate")
+    if comms then
+        comms:FireServer({["Dash"] = Enum.KeyCode.W, ["Key"] = Enum.KeyCode.Q, ["Goal"] = "KeyPress"})
+    end
+end
+
+--// ================= OG HUB UI (sidebar layout) =================
+local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
+
+-- remove / unload any older copy of the hub
+if _G.OG_HUB_Destroy then pcall(_G.OG_HUB_Destroy) end
+for _, root in ipairs({CoreGui, player:WaitForChild("PlayerGui")}) do
+    pcall(function()
+        local old = root:FindFirstChild("OG_HUB")
+        if old then old:Destroy() end
+    end)
+end
+
+local THEME = {
+    BG = Color3.fromRGB(13, 13, 15),
+    SIDE = Color3.fromRGB(17, 17, 20),
+    ROW = Color3.fromRGB(23, 23, 27),
+    LINE = Color3.fromRGB(42, 42, 48),
+    RED = Color3.fromRGB(225, 35, 45),
+    TEXT = Color3.fromRGB(235, 235, 235),
+    SUB = Color3.fromRGB(135, 135, 145),
+    OFF = Color3.fromRGB(46, 46, 54),
+    GREEN = Color3.fromRGB(80, 255, 120),
+}
+
+-- extra config values (saved by the Configs tab too)
+Config.CamPrediction = 0.12
+Config.CamMaxDist = 150
+
+local function new(class, props, parent)
+    local o = Instance.new(class)
+    for k, v in pairs(props) do o[k] = v end
+    o.Parent = parent
+    return o
+end
+local function corner(o, r) return new("UICorner", {CornerRadius = UDim.new(0, r or 6)}, o) end
+local function stroke(o, col, th)
+    return new("UIStroke", {Color = col, Thickness = th or 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o)
+end
+local function track(c) table.insert(connections, c) return c end
+
+local orders = setmetatable({}, {__mode = "k"})
+local function place(parent, inst)
+    orders[parent] = (orders[parent] or 0) + 1
+    inst.LayoutOrder = orders[parent]
+    return inst
+end
+
+local function coreChildren()
+    local out, roots = {}, {CoreGui}
+    pcall(function()
+        if gethui then
+            local h = gethui()
+            if h and h ~= CoreGui then table.insert(roots, h) end
+        end
+    end)
+    for _, r in ipairs(roots) do
+        local ok, kids = pcall(function() return r:GetChildren() end)
+        if ok then
+            for _, k in ipairs(kids) do table.insert(out, k) end
+        end
+    end
+    return out
+end
+
+--// ---------- window ----------
+local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 450)
+local W = math.min(540, vp.X - 20)
+local H = math.min(330, vp.Y - 20)
+local SIDEBAR = 124
+local TOP = 34
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "OG_HUB"
+sg.ResetOnSpawn = false
+sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+sg.DisplayOrder = 50
+if not pcall(function() sg.Parent = CoreGui end) then
+    sg.Parent = player:WaitForChild("PlayerGui")
+end
+
+local main = new("Frame", {
+    Name = "Main", Size = UDim2.new(0, W, 0, H),
+    Position = UDim2.new(0.5, -W / 2, 0.5, -H / 2),
+    BackgroundColor3 = Color3.fromRGB(38, 38, 42), BorderSizePixel = 0, ClipsDescendants = true,
+}, sg)
+corner(main, 10)
+stroke(main, THEME.RED, 2)
+
+--// background: anime image + gray/white tint + red corner lines (all behind the UI)
+local ANIME_BG_ID = 102142071162715
+local bgImage = new("ImageLabel", {
+    Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Image = "rbxassetid://" .. ANIME_BG_ID,
+    ScaleType = Enum.ScaleType.Crop, ImageTransparency = 0.35,
+}, main)
+corner(bgImage, 10)
+local tint = new("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0}, main)
+corner(tint, 10)
+new("UIGradient", {
+    Rotation = 35,
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 40, 44)),
+        ColorSequenceKeypoint.new(0.6, Color3.fromRGB(95, 95, 102)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(235, 235, 238)),
+    }),
+    Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.25),
+        NumberSequenceKeypoint.new(0.6, 0.55),
+        NumberSequenceKeypoint.new(1, 0.7),
+    }),
+}, tint)
+
+-- if the id is a Decal/Model asset instead of a plain image, pull the real texture out of it
+task.spawn(function()
+    task.wait(3)
+    if not bgImage.Parent or bgImage.IsLoaded then return end
+    pcall(function()
+        for _, obj in ipairs(game:GetObjects("rbxassetid://" .. ANIME_BG_ID)) do
+            local list = {obj}
+            for _, d in ipairs(obj:GetDescendants()) do table.insert(list, d) end
+            for _, d in ipairs(list) do
+                if d:IsA("Decal") or d:IsA("Texture") then bgImage.Image = d.Texture return end
+                if d:IsA("ImageLabel") or d:IsA("ImageButton") then bgImage.Image = d.Image return end
+            end
+        end
+    end)
+end)
+
+-- red L-shaped lines at the four corners
+local function cornerLine(px, py, ox, oy, w, h)
+    new("Frame", {
+        Size = UDim2.new(0, w, 0, h), Position = UDim2.new(px, ox, py, oy), BackgroundColor3 = THEME.RED,
+        BorderSizePixel = 0, ZIndex = 10,
+    }, main)
+end
+local CL = 28
+cornerLine(0, 0, 0, 0, CL, 2); cornerLine(0, 0, 0, 0, 2, CL)             -- top-left
+cornerLine(1, 0, -CL, 0, CL, 2); cornerLine(1, 0, -2, 0, 2, CL)          -- top-right
+cornerLine(0, 1, 0, -2, CL, 2); cornerLine(0, 1, 0, -CL, 2, CL)          -- bottom-left
+cornerLine(1, 1, -CL, -2, CL, 2); cornerLine(1, 1, -2, -CL, 2, CL)       -- bottom-right
+
+local topbar = new("Frame", {Size = UDim2.new(1, 0, 0, TOP), BackgroundColor3 = THEME.BG, BackgroundTransparency = 0.3, BorderSizePixel = 0}, main)
+new("TextLabel", {
+    Size = UDim2.new(0, SIDEBAR, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1,
+    Text = "OG HUB", TextColor3 = THEME.RED, Font = Enum.Font.GothamBold, TextSize = 14,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, topbar)
+local pageTitle = new("TextLabel", {
+    Size = UDim2.new(1, -SIDEBAR - 80, 1, 0), Position = UDim2.new(0, SIDEBAR + 14, 0, 0), BackgroundTransparency = 1,
+    Text = "Combat", TextColor3 = THEME.TEXT, Font = Enum.Font.GothamSemibold, TextSize = 13,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, topbar)
+
+local function topBtn(text, xOff)
+    local b = new("TextButton", {
+        Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(1, xOff, 0.5, -12), BackgroundTransparency = 1,
+        Text = text, TextColor3 = THEME.SUB, Font = Enum.Font.GothamBold, TextSize = 16,
+    }, topbar)
+    return b
+end
+local closeBtn = topBtn("×", -32)
+local minBtn = topBtn("-", -60)
+
+new("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = THEME.LINE, BorderSizePixel = 0}, topbar)
+
+local side = new("Frame", {
+    Size = UDim2.new(0, SIDEBAR, 1, -TOP), Position = UDim2.new(0, 0, 0, TOP),
+    BackgroundColor3 = THEME.SIDE, BackgroundTransparency = 0.3, BorderSizePixel = 0,
+}, main)
+new("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, side)
+new("UIPadding", {PaddingTop = UDim.new(0, 10), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, side)
+
+local content = new("Frame", {
+    Size = UDim2.new(1, -SIDEBAR, 1, -TOP), Position = UDim2.new(0, SIDEBAR, 0, TOP),
+    BackgroundTransparency = 1,
+}, main)
+
+-- toast (small popup at the bottom)
+local toastLbl = new("TextLabel", {
+    Size = UDim2.new(0, 230, 0, 24), Position = UDim2.new(0.5, -115 + SIDEBAR / 2, 1, -34),
+    BackgroundColor3 = Color3.fromRGB(30, 30, 34), TextColor3 = THEME.TEXT, Font = Enum.Font.GothamSemibold,
+    TextSize = 12, Visible = false, ZIndex = 20,
+}, main)
+corner(toastLbl, 6)
+stroke(toastLbl, THEME.RED, 1)
+local toastId = 0
+local function toast(msg)
+    toastId = toastId + 1
+    local id = toastId
+    toastLbl.Text = msg
+    toastLbl.Visible = true
+    task.delay(1.8, function()
+        if toastId == id then toastLbl.Visible = false end
+    end)
+end
+
+--// ---------- pages & tabs ----------
+local pages, tabButtons = {}, {}
+
+local function newPage()
+    local sf = new("ScrollingFrame", {
+        Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+        ScrollBarThickness = 3, ScrollBarImageColor3 = THEME.RED,
+        CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false,
+    }, content)
+    new("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, sf)
+    new("UIPadding", {PaddingTop = UDim.new(0, 10), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 14), PaddingBottom = UDim.new(0, 44)}, sf)
+    return sf
+end
+
+local function sideLabel(text)
+    local l = new("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Text = text, TextColor3 = THEME.SUB,
+        Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+    }, side)
+    place(side, l)
+end
+
+local function selectTab(name)
+    for n, pg in pairs(pages) do pg.Visible = (n == name) end
+    for n, t in pairs(tabButtons) do
+        local active = (n == name)
+        t.btn.BackgroundTransparency = active and 0 or 1
+        t.btn.TextColor3 = active and THEME.RED or THEME.SUB
+        t.bar.Visible = active
+    end
+    pageTitle.Text = name
+end
+
+local function addTab(name)
+    local pg = newPage()
+    pages[name] = pg
+    local btn = new("TextButton", {
+        Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Color3.fromRGB(26, 26, 30), BackgroundTransparency = 1,
+        Text = "   " .. name, TextColor3 = THEME.SUB, Font = Enum.Font.GothamSemibold, TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false,
+    }, side)
+    corner(btn, 6)
+    place(side, btn)
+    local bar = new("Frame", {Size = UDim2.new(0, 3, 0.6, 0), Position = UDim2.new(0, 2, 0.2, 0), BackgroundColor3 = THEME.RED, BorderSizePixel = 0, Visible = false}, btn)
+    corner(bar, 2)
+    tabButtons[name] = {btn = btn, bar = bar}
+    btn.MouseButton1Click:Connect(function() selectTab(name) end)
+    return pg
+end
+
+--// ---------- components ----------
+local function section(page, text)
+    local l = new("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Text = string.upper(text), TextColor3 = THEME.SUB,
+        Font = Enum.Font.GothamSemibold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+    }, page)
+    place(page, l)
+end
+
+local function row(page, text)
+    local f = new("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = THEME.ROW, BackgroundTransparency = 0.25, BorderSizePixel = 0}, page)
+    corner(f, 6)
+    stroke(f, THEME.LINE, 1)
+    new("TextLabel", {
+        Size = UDim2.new(1, -110, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1, Text = text,
+        TextColor3 = THEME.TEXT, Font = Enum.Font.GothamSemibold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    }, f)
+    place(page, f)
+    return f
+end
+
+local uiRefresh = {}
+
+-- on/off switch. onChange(want) may return false to refuse the change
+local function makeSwitch(parent, initial, onChange)
+    local state = initial and true or false
+    local btn = new("TextButton", {
+        Size = UDim2.new(0, 44, 0, 22), Position = UDim2.new(1, -54, 0.5, -11),
+        BackgroundColor3 = state and THEME.RED or THEME.OFF, Text = "", AutoButtonColor = false,
+    }, parent)
+    corner(btn, 11)
+    local knob = new("Frame", {
+        Size = UDim2.new(0, 16, 0, 16), Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
+        BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
+    }, btn)
+    corner(knob, 8)
+    local api = {button = btn}
+    function api.paint(v)
+        state = v and true or false
+        TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = state and THEME.RED or THEME.OFF}):Play()
+        TweenService:Create(knob, TweenInfo.new(0.15), {Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)}):Play()
+    end
+    function api.toggle()
+        local want = not state
+        if onChange and onChange(want) == false then return end
+        api.paint(want)
+    end
+    function api.get() return state end
+    btn.MouseButton1Click:Connect(api.toggle)
+    return api
+end
+
+local function switchRow(page, text, initial, onChange)
+    local r = row(page, text)
+    return makeSwitch(r, initial, onChange)
+end
+
+local function inputRow(page, text, get, set)
+    local r = row(page, text)
+    local tb = new("TextBox", {
+        Size = UDim2.new(0, 84, 0, 24), Position = UDim2.new(1, -94, 0.5, -12), BackgroundColor3 = THEME.OFF,
+        Text = tostring(get()), TextColor3 = THEME.TEXT, Font = Enum.Font.Gotham, TextSize = 12, ClearTextOnFocus = false,
+    }, r)
+    corner(tb, 5)
+    tb.FocusLost:Connect(function()
+        local v = tonumber(tb.Text)
+        if v then set(v) end
+        tb.Text = tostring(get())
+    end)
+    table.insert(uiRefresh, function() tb.Text = tostring(get()) end)
+    return tb
+end
+
+local function keyRow(page, text, get, set)
+    local r = row(page, text)
+    local tb = new("TextBox", {
+        Size = UDim2.new(0, 84, 0, 24), Position = UDim2.new(1, -94, 0.5, -12), BackgroundColor3 = THEME.OFF,
+        Text = get().Name, TextColor3 = THEME.TEXT, Font = Enum.Font.Gotham, TextSize = 12, ClearTextOnFocus = false,
+    }, r)
+    corner(tb, 5)
+    tb.FocusLost:Connect(function()
+        local ok, kc = pcall(function() return Enum.KeyCode[string.upper(tb.Text)] end)
+        if ok and kc then set(kc) else toast("Unknown key") end
+        tb.Text = get().Name
+    end)
+end
+
+local function buttonRow(page, labels)
+    local f = new("Frame", {Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1}, page)
+    place(page, f)
+    local n = #labels
+    local btns = {}
+    for i, item in ipairs(labels) do
+        local b = new("TextButton", {
+            Size = UDim2.new(1 / n, -6, 1, 0), Position = UDim2.new((i - 1) / n, (i == 1) and 0 or 3, 0, 0),
+            BackgroundColor3 = THEME.ROW, Text = item[1], TextColor3 = THEME.TEXT, Font = Enum.Font.GothamSemibold, TextSize = 12,
+        }, f)
+        corner(b, 6)
+        stroke(b, THEME.LINE, 1)
+        b.MouseButton1Click:Connect(item[2])
+        btns[i] = b
+    end
+    return btns
+end
+
+--// ---------- script loading (run-once + toggles) ----------
+local function resolveSource(src)
+    local trimmed = src:match("^%s*(.-)%s*$")
+    -- a bare link gets turned into a loadstring automatically
+    if trimmed:match("^https?://") and not trimmed:find("%s") then
+        return 'loadstring(game:HttpGet("' .. trimmed .. '"))()'
+    end
+    return src
+end
+
+-- Loop Dash: jump power 0, delay 0.267
+local Patches = {
+    LoopDash = {
+        {"LethalJump%s*=%s*[%d%.]+", "LethalJump = 0"},
+        {"LethalDelay%s*=%s*[%d%.]+", "LethalDelay = 0.267"},
+    },
+}
+
+local function runSource(key, label)
+    local src = Scripts[key]
+    if not src or src:match("^%s*$") then return false, "NO SCRIPT SET" end
+    src = resolveSource(src)
+    -- optional text patches applied to a downloaded script before it runs
+    local patches = Patches[key]
+    if patches then
+        local url = src:match('HttpGet%(%s*"([^"]+)"')
+        if url then
+            local okGet, body = pcall(function() return game:HttpGet(url, true) end)
+            if okGet and type(body) == "string" then
+                for _, pt in ipairs(patches) do
+                    local count
+                    body, count = body:gsub(pt[1], pt[2])
+                    if count == 0 then
+                        warn("[" .. label .. "] patch not found: " .. pt[1])
+                        toast(label .. ": a setting patch was not found")
+                    end
+                end
+                src = body
+            end
+        end
+    end
+    local fn, err = loadstring(src)
+    if not fn then warn("[" .. label .. "] compile error: " .. tostring(err)) return false, "ERROR" end
+    local ok, runErr = pcall(fn)
+    if not ok then warn("[" .. label .. "] runtime error: " .. tostring(runErr)) return false, "ERROR" end
+    return true
+end
+
+-- per-script OFF handlers
+local Offs = {
+    SupaScript = function()
+        if _G.OG_SupaStop then _G.OG_SupaStop() end
+    end,
+    LoopDash = function()
+        _G.SkidwareId = nil -- the script's own kill switch
+        pcall(function()
+            local g = CoreGui:FindFirstChild("SkidwareUI")
+            if g then g:Destroy() end
+        end)
+    end,
+}
+
+-- things to hide right after a script loads (so it looks like it just ran, no window)
+local PostLoad = {
+    -- Kiba: hide its loading screen + window (any new ScreenGui for the next ~20s)
+    Kiba = function(before)
+        task.spawn(function()
+            for _ = 1, 200 do
+                for _, g in ipairs(coreChildren()) do
+                    if not before[g] and g:IsA("ScreenGui") and g.Name ~= "OG_HUB" then
+                        pcall(function() g.Enabled = false end)
+                    end
+                end
+                task.wait(0.1)
+            end
+        end)
+    end,
+    LoopDash = function()
+        task.spawn(function()
+            for _ = 1, 40 do
+                local g = CoreGui:FindFirstChild("SkidwareUI")
+                local f = g and g:FindFirstChild("MainFrame")
+                if f then
+                    f.Visible = false
+                    return
+                end
+                task.wait(0.1)
+            end
+        end)
+    end,
+}
+
+local function runOnceRow(page, label, key)
+    local r = row(page, label)
+    local b = new("TextButton", {
+        Size = UDim2.new(0, 70, 0, 24), Position = UDim2.new(1, -80, 0.5, -12), BackgroundColor3 = THEME.OFF,
+        Text = "Run", TextColor3 = THEME.TEXT, Font = Enum.Font.GothamBold, TextSize = 12,
+    }, r)
+    corner(b, 5)
+    local done = false
+    b.MouseButton1Click:Connect(function()
+        if done then return end
+        local ok, msg = runSource(key, label)
+        if ok then
+            done = true
+            b.Text = "Loaded"
+            b.TextColor3 = THEME.GREEN
+            toast(label .. " loaded")
+        else
+            toast(label .. ": " .. msg)
+        end
+    end)
+end
+
+local function scriptToggleRow(page, label, key)
+    local created = {}
+    return switchRow(page, label, false, function(want)
+        if want then
+            local before = {}
+            for _, g in ipairs(coreChildren()) do before[g] = true end
+            local ok, msg = runSource(key, label)
+            if not ok then toast(label .. ": " .. msg) return false end
+            if PostLoad[key] then PostLoad[key](before) end
+            task.delay(1.5, function()
+                created = {}
+                for _, g in ipairs(coreChildren()) do
+                    if not before[g] and g:IsA("ScreenGui") then table.insert(created, g) end
+                end
+            end)
+            toast(label .. " ON")
+        else
+            if Offs[key] then pcall(Offs[key]) end
+            for _, g in ipairs(created) do pcall(function() g:Destroy() end) end
+            created = {}
+            toast(label .. " OFF")
+        end
+        return true
+    end)
+end
+
+--// ---------- TARGETS (players + dummies: any model with a Humanoid) ----------
+local targetCache, targetAcc = {}, 1
+local function refreshTargets()
+    local list, seen = {}, {}
+    local root = workspace:FindFirstChild("Live") or workspace
+    for _, d in ipairs(root:GetDescendants()) do
+        if d:IsA("Humanoid") then
+            local m = d.Parent
+            if m and m:IsA("Model") and m ~= player.Character and not seen[m] and m:FindFirstChild("HumanoidRootPart") then
+                seen[m] = true
+                table.insert(list, m)
+            end
+        end
+    end
+    -- real players are always covered, even outside the Live folder
+    for _, p in ipairs(Players:GetPlayers()) do
+        local m = p.Character
+        if p ~= player and m and not seen[m] and m:FindFirstChildOfClass("Humanoid") and m:FindFirstChild("HumanoidRootPart") then
+            seen[m] = true
+            table.insert(list, m)
+        end
+    end
+    targetCache = list
+end
+
+local function alive(m)
+    if not m or not m.Parent then return false end
+    local h = m:FindFirstChildOfClass("Humanoid")
+    return h ~= nil and h.Health > 0 and m:FindFirstChild("HumanoidRootPart") ~= nil
+end
+
+local function nearestTarget(maxDist)
+    local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if not myRoot then return nil end
+    local best, bestD = nil, maxDist or math.huge
+    for _, m in ipairs(targetCache) do
+        if alive(m) then
+            local d = (myRoot.Position - m.HumanoidRootPart.Position).Magnitude
+            if d < bestD then best, bestD = m, d end
+        end
+    end
+    return best
+end
+
+track(RunService.Heartbeat:Connect(function(dt)
+    targetAcc = targetAcc + dt
+    if targetAcc >= 0.5 then
+        targetAcc = 0
+        refreshTargets()
+    end
+end))
+
+--// ---------- ESP ----------
+local ESP = {Enabled = false, NearestOnly = true, Highlight = true, Names = true, Distance = true, Health = true}
+local espFolder = new("Folder", {Name = "OG_ESP"}, sg)
+local espObjs = {} -- [model] = {...}
+
+local function removeESP(m)
+    local o = espObjs[m]
+    if o then
+        pcall(function() o.hl:Destroy() end)
+        pcall(function() o.bb:Destroy() end)
+        espObjs[m] = nil
+    end
+end
+local function clearESP()
+    for m in pairs(espObjs) do removeESP(m) end
+end
+
+local function createESP(m)
+    local hl = new("Highlight", {
+        Adornee = m, FillColor = THEME.RED, FillTransparency = 0.6, OutlineColor = Color3.new(1, 1, 1),
+        OutlineTransparency = 0.2, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+    }, espFolder)
+    local bb = new("BillboardGui", {
+        Adornee = m.HumanoidRootPart, Size = UDim2.new(0, 170, 0, 34), StudsOffset = Vector3.new(0, 3.6, 0), AlwaysOnTop = true,
+    }, espFolder)
+    local lbl = new("TextLabel", {
+        Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
+        TextStrokeTransparency = 0.4, Font = Enum.Font.GothamBold, TextSize = 12,
+    }, bb)
+    return {hl = hl, bb = bb, lbl = lbl}
+end
+
+local espAcc = 0
+track(RunService.Heartbeat:Connect(function(dt)
+    espAcc = espAcc + dt
+    if espAcc < 0.1 then return end
+    espAcc = 0
+    if not ESP.Enabled then return end
+    local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    local want = {}
+    if ESP.NearestOnly then
+        local n = nearestTarget()
+        if n then want[n] = true end
+    else
+        for _, m in ipairs(targetCache) do
+            if alive(m) then want[m] = true end
+        end
+    end
+    for m in pairs(espObjs) do
+        if not want[m] or not alive(m) then removeESP(m) end
+    end
+    for m in pairs(want) do
+        local o = espObjs[m]
+        if not o then
+            o = createESP(m)
+            espObjs[m] = o
+        end
+        local hum = m:FindFirstChildOfClass("Humanoid")
+        o.hl.Enabled = ESP.Highlight
+        local lines = {}
+        if ESP.Names then
+            local pl = Players:GetPlayerFromCharacter(m)
+            table.insert(lines, pl and pl.DisplayName or m.Name)
+        end
+        local info = {}
+        if ESP.Distance and myRoot then table.insert(info, math.floor((myRoot.Position - m.HumanoidRootPart.Position).Magnitude) .. "m") end
+        if ESP.Health and hum then table.insert(info, math.floor(hum.Health) .. " HP") end
+        if #info > 0 then table.insert(lines, table.concat(info, "  ")) end
+        o.lbl.Text = table.concat(lines, "\n")
+        o.bb.Enabled = #lines > 0
+    end
+end))
+
+--// ---------- CAMLOCK (always the nearest person / dummy) ----------
+local Cam = {Enabled = false, Target = nil, Key = Enum.KeyCode.C}
+
+track(RunService.RenderStepped:Connect(function()
+    if not Cam.Enabled then return end
+    local camera = workspace.CurrentCamera
+    if not camera then return end
+    local m = nearestTarget(Config.CamMaxDist)
+    Cam.Target = m and m:FindFirstChild("HumanoidRootPart") or nil
+    local t = Cam.Target
+    if t then
+        local aim = t.Position + t.AssemblyLinearVelocity * Config.CamPrediction
+        camera.CFrame = CFrame.lookAt(camera.CFrame.Position, aim)
+    end
+end))
+
+--// ---------- build pages ----------
+sideLabel("Main")
+local combatPage = addTab("Combat")
+local configPage = addTab("Configs")
+sideLabel("Extras")
+local espPage = addTab("ESP")
+local camPage = addTab("Camlock")
+local settingsPage = addTab("Settings")
+
+-- COMBAT
+section(combatPage, "Instant Twisted")
+switchRow(combatPage, "Instant Twisted Dash", Config.Enabled, function(v) Config.Enabled = v end)
+section(combatPage, "Tech")
+runOnceRow(combatPage, "No CD Dash", "NoCDDash")
+runOnceRow(combatPage, "Combat GUI", "CombatGUI")
+scriptToggleRow(combatPage, "Supa Script", "SupaScript")
+scriptToggleRow(combatPage, "Loop Dash Script", "LoopDash")
+scriptToggleRow(combatPage, "Kiba", "Kiba")
+
+-- CONFIGS
+local savedKeys = {"Delay", "TweenBackDist", "TweenSpeed", "DashDuration", "Angle1", "Angle2", "Angle3", "Angle4", "TwistDelay", "AimRange", "NoclipRange", "NoclipEnabled", "CamPrediction", "CamMaxDist"}
+local defaults = {}
+for _, k in ipairs(savedKeys) do defaults[k] = Config[k] end
+local CONFIG_FILE = "OG_HUB_config.json"
+
+local function refreshUI()
+    for _, f in ipairs(uiRefresh) do pcall(f) end
+end
+
+section(configPage, "Config manager")
+buttonRow(configPage, {
+    {"Save", function()
+        if not writefile then toast("Executor can't save files") return end
+        local data = {}
+        for _, k in ipairs(savedKeys) do data[k] = Config[k] end
+        local ok = pcall(function() writefile(CONFIG_FILE, HttpService:JSONEncode(data)) end)
+        toast(ok and "Config saved" or "Save failed")
+    end},
+    {"Load", function()
+        if not (readfile and isfile) then toast("Executor can't read files") return end
+        if not isfile(CONFIG_FILE) then toast("No saved config yet") return end
+        local ok, data = pcall(function() return HttpService:JSONDecode(readfile(CONFIG_FILE)) end)
+        if not ok or type(data) ~= "table" then toast("Config file is broken") return end
+        for _, k in ipairs(savedKeys) do
+            if data[k] ~= nil and type(data[k]) == type(defaults[k]) then Config[k] = data[k] end
+        end
+        refreshUI()
+        toast("Config loaded")
+    end},
+    {"Reset", function()
+        for _, k in ipairs(savedKeys) do Config[k] = defaults[k] end
+        refreshUI()
+        toast("Defaults restored")
+    end},
+})
+section(configPage, "Dash")
+local function cfgInput(label, key)
+    inputRow(configPage, label, function() return Config[key] end, function(v) Config[key] = v end)
+end
+cfgInput("Delay Dash", "Delay")
+cfgInput("Back Dist", "TweenBackDist")
+cfgInput("Tween Speed", "TweenSpeed")
+cfgInput("Dash Duration", "DashDuration")
+cfgInput("Aim Range", "AimRange")
+section(configPage, "Twist angles")
+cfgInput("R1 Angle", "Angle1")
+cfgInput("L1 Angle", "Angle2")
+cfgInput("R2 Angle", "Angle3")
+cfgInput("L2 Angle", "Angle4")
+cfgInput("Twist Speed", "TwistDelay")
+section(configPage, "Noclip")
+local noclipSwitch = switchRow(configPage, "Noclip on dash", Config.NoclipEnabled, function(v) Config.NoclipEnabled = v end)
+table.insert(uiRefresh, function() noclipSwitch.paint(Config.NoclipEnabled) end)
+cfgInput("Noclip Range", "NoclipRange")
+
+-- ESP
+section(espPage, "Player ESP")
+switchRow(espPage, "ESP", false, function(v)
+    ESP.Enabled = v
+    if not v then clearESP() end
+end)
+switchRow(espPage, "Nearest only", ESP.NearestOnly, function(v) ESP.NearestOnly = v end)
+switchRow(espPage, "Highlight", ESP.Highlight, function(v) ESP.Highlight = v end)
+switchRow(espPage, "Names", ESP.Names, function(v) ESP.Names = v end)
+switchRow(espPage, "Distance", ESP.Distance, function(v) ESP.Distance = v end)
+switchRow(espPage, "Health", ESP.Health, function(v) ESP.Health = v end)
+
+-- CAMLOCK
+section(camPage, "Camlock")
+local camSwitch
+local camFloat
+
+-- floating on-screen button: appears when camlock turns ON, tap it to turn camlock OFF (drag to move)
+local fd = {drag = false, moved = false}
+track(UIS.InputChanged:Connect(function(input)
+    if fd.drag and camFloat and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local d = input.Position - fd.start
+        if d.Magnitude > 8 then fd.moved = true end
+        if fd.moved then
+            camFloat.Position = UDim2.new(fd.pos.X.Scale, fd.pos.X.Offset + d.X, fd.pos.Y.Scale, fd.pos.Y.Offset + d.Y)
+        end
+    end
+end))
+
+local function hideCamFloat()
+    fd.drag = false
+    if camFloat then
+        camFloat:Destroy()
+        camFloat = nil
+    end
+end
+
+local function showCamFloat()
+    if camFloat then return end
+    camFloat = new("TextButton", {
+        Size = UDim2.new(0, 64, 0, 64), Position = UDim2.new(0.8, 0, 0.5, -32), BackgroundColor3 = THEME.RED,
+        Text = "LOCK\nON", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 12,
+        AutoButtonColor = false, ZIndex = 30,
+    }, sg)
+    corner(camFloat, 32)
+    stroke(camFloat, Color3.new(1, 1, 1), 2)
+    camFloat.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            fd.drag, fd.moved, fd.start, fd.pos = true, false, input.Position, camFloat.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    fd.drag = false
+                    if not fd.moved then camSwitch.toggle() end -- tap = turn camlock off
+                end
+            end)
+        end
+    end)
+end
+
+camSwitch = switchRow(camPage, "Camlock", false, function(v)
+    Cam.Enabled = v
+    Cam.Target = nil
+    if v then refreshTargets() end
+    if v then showCamFloat() else hideCamFloat() end
+end)
+keyRow(camPage, "Keybind", function() return Cam.Key end, function(k) Cam.Key = k end)
+inputRow(camPage, "Prediction", function() return Config.CamPrediction end, function(v) Config.CamPrediction = v end)
+inputRow(camPage, "Max Distance", function() return Config.CamMaxDist end, function(v) Config.CamMaxDist = v end)
+
+-- SETTINGS
+section(settingsPage, "Discord")
+buttonRow(settingsPage, {
+    {"Copy Discord Link", function()
+        local link = Config.DiscordLink
+        if not link or link == "" then toast("No Discord link set in the script") return end
+        if setclipboard then
+            setclipboard(link)
+            toast("Discord link copied!")
+        else
+            toast("Can't copy here - use the box below")
+        end
+    end},
+})
+local linkBox = new("TextBox", {
+    Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = THEME.ROW, Text = Config.DiscordLink or "", PlaceholderText = "(no link set)",
+    TextColor3 = THEME.SUB, PlaceholderColor3 = THEME.SUB, Font = Enum.Font.Gotham, TextSize = 11, ClearTextOnFocus = false,
+    TextEditable = false,
+}, settingsPage)
+corner(linkBox, 6)
+stroke(linkBox, THEME.LINE, 1)
+place(settingsPage, linkBox)
+
+section(settingsPage, "Menu")
+keyRow(settingsPage, "Menu Key", function() return Config.MenuKey end, function(k) Config.MenuKey = k end)
+
+local destroyHub
+buttonRow(settingsPage, {{"Destroy HUB", function() destroyHub() end}})
+
+local credit = new("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Text = "Creator: bloxplays", TextColor3 = THEME.SUB,
+    Font = Enum.Font.Gotham, TextSize = 10,
+}, settingsPage)
+place(settingsPage, credit)
+
+--// ---------- window behaviour ----------
+local minimized = false
+minBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    minBtn.Text = minimized and "+" or "-"
+    TweenService:Create(main, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
+        Size = minimized and UDim2.new(0, W, 0, TOP) or UDim2.new(0, W, 0, H),
+    }):Play()
+end)
+
+local lastClose = 0
+closeBtn.MouseButton1Click:Connect(function()
+    if tick() - lastClose <= 3 then
+        destroyHub()
+    else
+        lastClose = tick()
+        toast("Press × again to destroy")
+    end
+end)
+
+function destroyHub()
+    for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
+    connections = {}
+    Cam.Enabled = false
+    setNoclip(false)
+    clearESP()
+    pcall(function() sg:Destroy() end)
+    _G.OG_HUB_Destroy = nil
+    pcall(function() script:Destroy() end)
+end
+_G.OG_HUB_Destroy = destroyHub
+
+-- drag (PC + mobile) from the top bar
+local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
+track(topbar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end))
+track(UIS.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end))
+track(RunService.RenderStepped:Connect(function()
+    if dragging and dragInput and dragStart then
+        local d = dragInput.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+    end
+end))
+
+-- small floating button to show/hide the menu (handy on mobile)
+local fab = new("TextButton", {
+    Size = UDim2.new(0, 34, 0, 34), Position = UDim2.new(0, 10, 0.5, -17), BackgroundColor3 = THEME.BG,
+    Text = "OG", TextColor3 = THEME.RED, Font = Enum.Font.GothamBold, TextSize = 12,
+}, sg)
+corner(fab, 17)
+stroke(fab, THEME.RED, 2)
+fab.MouseButton1Click:Connect(function() main.Visible = not main.Visible end)
+
+-- keybinds: menu key + camlock key
+track(UIS.InputBegan:Connect(function(i, gpe)
+    if gpe then return end
+    if i.KeyCode == Config.MenuKey then
+        main.Visible = not main.Visible
+    elseif i.KeyCode == Cam.Key then
+        camSwitch.toggle()
+    end
+end))
+
+selectTab("Combat")
+
+
+--// MAIN LOGIC
+local function onCharacter(char)
+    local hum = char:WaitForChild("Humanoid")
+    local root = char:WaitForChild("HumanoidRootPart")
+    local animConn = hum.AnimationPlayed:Connect(function(track)
+        if track.Animation.AnimationId == dashAnimID and Config.Enabled then
+            local targetPos = getClosestTarget()
+            if targetPos then
+                hum.AutoRotate = false
+                root.CFrame = CFrame.lookAt(root.Position, Vector3.new(targetPos.X, root.Position.Y, targetPos.Z))
+            end
+
+            task.spawn(function()
+                if Config.TweenBackDist > 0 then
+                    if activeTween then activeTween:Cancel() end
+                    activeTween = TweenService:Create(root, TweenInfo.new(Config.TweenSpeed, Enum.EasingStyle.Cubic), {CFrame = root.CFrame * CFrame.new(0, 0, Config.TweenBackDist)})
+                    activeTween:Play()
+                end
+            end)
+
+            task.spawn(function()
+                setNoclip(true); task.wait(Config.Delay)
+                if activeTween then activeTween:Cancel(); activeTween = nil end
+                executeDash()
+                applyTwist(root, hum)
+                task.wait(Config.DashDuration)
+                setNoclip(false)
+            end)
+        end
+    end)
+    table.insert(connections, animConn)
+end
+
+if player.Character then onCharacter(player.Character) end
+table.insert(connections, player.CharacterAdded:Connect(onCharacter))
